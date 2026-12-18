@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: cstu-strangers
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_CODE
+        sync: false   # Render dashboard e nijer secret code boshabe

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSTU Strangers</title>
+<style>
+  :root{--bg:#0f1220;--card:#181c30;--line:#2a3050;--text:#e8eaf6;--mute:#8e94b8;--accent:#7c5cff;--me:#5b45d6;--red:#ff5d6e;--green:#36d399;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+  .hidden{display:none!important}
+  button{padding:11px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer}
+  button:hover{filter:brightness(1.1)} button:disabled{opacity:.4;cursor:not-allowed}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  button.danger{background:transparent;border:1px solid var(--red);color:var(--red)}
+  input{width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px;outline:none}
+  input:focus{border-color:var(--accent)}
+  #login{height:100%;display:flex;align-items:center;justify-content:center;padding:20px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:32px 28px;width:100%;max-width:380px;text-align:center}
+  .logo{font-size:44px} h1{font-size:26px;margin:8px 0 4px} h1 span{color:var(--accent)}
+  .sub{color:var(--mute);font-size:14px;margin-bottom:22px;line-height:1.5}
+  #login button{width:100%;margin-top:12px;padding:13px}
+  .err{color:var(--red);font-size:14px;margin-top:12px;min-height:18px}
+  #app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+  header{padding:12px 16px;background:var(--card);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  header b{font-size:18px} header b span{color:var(--accent)}
+  .online{font-size:13px;color:var(--mute)}
+  #status{padding:8px 16px;font-size:14px;background:#12162a;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;min-height:42px}
+  #status .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mute);margin-right:8px}
+  #status.on .dot{background:var(--green)} #status.search .dot{background:#ffc247}
+  .actions{display:flex;gap:8px}
+  .actions button{padding:7px 12px;font-size:13px}
+  #msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+  .m{max-width:78%;padding:9px 13px;border-radius:14px;background:var(--card);border:1px solid var(--line);align-self:flex-start;overflow-wrap:anywhere}
+  .m.me{align-self:flex-end;background:var(--me);border-color:var(--me)}
+  .m .n{font-size:12px;color:var(--accent);font-weight:700;margin-bottom:2px}
+  .m.me .n{color:#d6ccff}
+  .sys{align-self:center;font-size:13px;color:var(--mute);padding:4px 12px;text-align:center}
+  .center{margin:auto;text-align:center;color:var(--mute);line-height:1.7}
+  .center button{margin-top:14px;padding:14px 26px;font-size:17px}
+  #typing{height:20px;padding:0 16px;font-size:12px;color:var(--mute)}
+  form{display:flex;gap:8px;padding:12px;background:var(--card);border-top:1px solid var(--line)}
+  form input{flex:1}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+  #modal .box{border-color:var(--red)} #modal h2{color:var(--red);margin-bottom:10px} #modal p{line-height:1.6;margin-bottom:16px;color:var(--text)}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="box">
+    <div class="logo">🎭</div>
+    <h1>CSTU <span>Strangers</span></h1>
+    <p class="sub">Shudhu CSTU-r jonno. Ekjon Stranger-er sathe gopone 1-to-1 kotha bolo. Nam ba porichoy kichui dekha jabe na.</p>
+    <input id="code" type="password" placeholder="Secret code lekho" autocomplete="off">
+    <button id="enter">Dhuko</button>
+    <div class="err" id="err"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <header><b>CSTU <span>Strangers</span></b><div class="online">🟢 <span id="online">1</span> jon online</div></header>
+  <div id="status"><span><i class="dot"></i><span id="stext">Ready</span></span>
+    <div class="actions hidden" id="acts">
+      <button class="ghost" id="next">Next ⏭</button>
+      <button class="danger" id="report">Report</button>
+      <button class="ghost" id="stop">Stop</button>
+    </div>
+  </div>
+  <div id="msgs"></div>
+  <div id="typing"></div>
+  <form id="form">
+    <input id="text" placeholder="Stranger ke kichu lekho..." maxlength="500" autocomplete="off" disabled>
+    <button id="send" disabled>Pathao</button>
+  </form>
+</div>
+
+<div id="modal" class="hidden"><div class="box"><h2 id="mt"></h2><p id="mp"></p><button id="mok">Bujhechi</button></div></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let socket, typingTimer, isTyping = false;
+
+function setState(state) {
+  const st = $("status");
+  st.className = state === "chat" ? "on" : state === "search" ? "search" : "";
+  $("stext").textContent = state === "chat" ? "Stranger er sathe connected" : state === "search" ? "Stranger khujchi..." : "Kono chat cholchhe na";
+  $("acts").classList.toggle("hidden", state === "idle");
+  $("text").disabled = $("send").disabled = state !== "chat";
+  $("typing").textContent = "";
+  if (state === "chat") $("text").focus();
+}
+function idleScreen(note) {
+  $("msgs").innerHTML = "";
+  const c = document.createElement("div"); c.className = "center";
+  c.innerHTML = '<div style="font-size:42px">🎭</div>';
+  const p = document.createElement("div"); p.textContent = note || "Ekjon random Stranger-er sathe kotha bolo.";
+  const b = document.createElement("button"); b.textContent = "Stranger khujo";
+  b.onclick = () => { socket.emit("find"); };
+  c.append(p, b); $("msgs").appendChild(c);
+}
+function sys(t) { const d = document.createElement("div"); d.className = "sys"; d.textContent = t; $("msgs").appendChild(d); scroll(); }
+function bubble(text, mine) {
+  const d = document.createElement("div"); d.className = "m" + (mine ? " me" : "");
+  const n = document.createElement("div"); n.className = "n"; n.textContent = mine ? "Tumi" : "Stranger";
+  const t = document.createElement("div"); t.textContent = text;
+  d.append(n, t); $("msgs").appendChild(d); scroll();
+}
+function scroll() { $("msgs").scrollTop = $("msgs").scrollHeight; }
+function modal(title, text, after) {
+  $("mt").textContent = title; $("mp").textContent = text; $("modal").classList.remove("hidden");
+  $("mok").onclick = () => { $("modal").classList.add("hidden"); after && after(); };
+}
+
+function connect(code) {
+  $("err").textContent = "";
+  let deviceId = "";
+  try { deviceId = localStorage.getItem("cstu_dev") || ""; if (!deviceId) { deviceId = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); localStorage.setItem("cstu_dev", deviceId); } } catch (e) {}
+  socket = io({ auth: { code, deviceId }, reconnection: false });
+  socket.on("connect_error", (e) => { $("err").textContent = e.message; socket.close(); });
+
+  socket.on("ready", () => {
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    setState("idle"); idleScreen();
+  });
+  socket.on("online", (n) => $("online").textContent = n);
+  socket.on("searching", () => { $("msgs").innerHTML = ""; setState("search"); sys("Stranger khujchi... ektu opekkha koro."); });
+  socket.on("matched", () => { $("msgs").innerHTML = ""; setState("chat"); sys("Ekjon Stranger-er sathe connect hoyecho. Hi bolo! 👋"); });
+  socket.on("message", (m) => { bubble(m.text, false); $("typing").textContent = ""; });
+  socket.on("typing", (on) => { $("typing").textContent = on ? "Stranger likhchhe..." : ""; });
+  socket.on("partner-left", () => { setState("idle"); sys("Stranger chat chere chole gechhe."); addFind(); });
+  socket.on("stopped", () => { setState("idle"); idleScreen("Chat shesh. Abar kotha bolte chaile Stranger khujo."); });
+  socket.on("reported", () => { setState("idle"); idleScreen("Report kora hoyeche. Dhonnobad."); });
+  socket.on("warning", (w) => {
+    setState("idle");
+    const why = w.reason === "link" ? "Link pathano niyom biruddho." : "Obhodro / youn / harassment dhoroner message pathano niyom biruddho.";
+    modal("⚠️ WARNING", `${why} Tomake chat theke ber kora holo. Abar korle ${w.left === 0 ? "tumi block hobe" : "tumi 10 minute block hobe"}.`, () => idleScreen());
+  });
+  socket.on("banned", (b) => {
+    modal("🚫 Block", `Bar bar niyom bhangar jonno tumi ${b.minutes} minute er jonno block hoyecho.`, () => location.reload());
+  });
+  socket.on("disconnect", () => { if ($("modal").classList.contains("hidden")) sys("Connection kete gechhe. Page reload dao."); });
+}
+function addFind() {
+  const b = document.createElement("button"); b.textContent = "Notun Stranger khujo"; b.style.alignSelf = "center";
+  b.onclick = () => socket.emit("find"); $("msgs").appendChild(b); scroll();
+}
+
+$("enter").onclick = () => { const c = $("code").value.trim(); if (c) connect(c); };
+$("code").addEventListener("keydown", (e) => { if (e.key === "Enter") $("enter").click(); });
+$("next").onclick = () => socket.emit("next");
+$("stop").onclick = () => socket.emit("stop");
+$("report").onclick = () => { if (confirm("Ei Stranger ke report korbe? Chat ta shesh hoye jabe.")) socket.emit("report"); };
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("text").value.trim(); if (!v) return;
+  socket.emit("message", v); bubble(v, true);
+  $("text").value = ""; socket.emit("typing", false); isTyping = false;
+};
+$("text").addEventListener("input", () => {
+  if (!isTyping) { isTyping = true; socket.emit("typing", true); }
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => { isTyping = false; socket.emit("typing", false); }, 1500);
+});
+</script>
+</body>
+</html>
